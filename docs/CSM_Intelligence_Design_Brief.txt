@@ -1,0 +1,961 @@
+CSM INTELLIGENCE
+Dashboard design brief
+(Plain-text duplicate of CSM_Intelligence_Design_Brief.docx)
+
+A simple explanation of the three-layer model, the five main screens,
+what each domain covers, the full list of curated database tables,
+relationships / keys, and the MySQL build script.
+
+Audience: executives, CSMs, data / Power BI team
+Prototype: React app · curated tables T01–T23 (+ Outcome_Action_Link)
+
+========================================================================
+THE IDEA IN ONE PAGE
+========================================================================
+CSM Intelligence is not three separate dashboards. It is one curated
+database that answers three questions about the same client:
+
+• Financial — Are we covered commercially? (Salesforce)
+• Operations — Is the contact-centre platform performing?
+  (NICE, Genesys, Amazon Connect / EPCR)
+• CSM Outcomes — What did we agree with the client, and are we delivering it?
+  (structured CSM input)
+
+We call these the three lenses (or layers). Raw vendor files never feed the
+dashboard directly. They are cleaned into foundation tables. Everything joins
+on Client_ID.
+
+Why Outcomes matters: Financial and Operations show what happened. Outcomes
+show what we promised and how to read the numbers with the customer. Without
+Outcomes, the other two layers are only a report — not outcome-as-a-service.
+
+How the app is organised:
+• Portfolio — across the whole book (landing page)
+• Client 360 — filter all clients, then open one profile with all three lenses
+• Financial / Operations / Outcomes — one lens at a time, across clients
+
+========================================================================
+1. PORTFOLIO
+========================================================================
+
+--- What this page explains ---
+The executive view across every client. It answers: How is the book
+performing on revenue, CSM coverage, renewals, and outcome risk? Use it to
+spot concentration, unassigned accounts, and clients that need attention
+before you drill into one profile.
+
+--- What you see ---
+• Portfolio KPIs: client / profile count, actual vs expected T12M, variance, CSM coverage
+• Outcomes at risk, open actions, renewals within 180 days
+• Revenue trend (actual vs expected) and revenue concentration by client
+• Customer profile cards linking into Client 360
+
+--- Data tables used ---
+T01_Client                 Client master + coverage status
+T04_CSM                    Assigned CSM names on cards
+T05_CSM_Allocation         Allocated days / coverage
+T06_Contract               Committed days + renewal windows
+T07_Client_Revenue         Actual / expected T12M and trends
+T08_Platform + T09_Deployment   Platform chips on cards
+T18_Business_Outcome       Outcomes at risk count
+T20_Action                 Open actions count
+
+========================================================================
+2. CLIENT 360
+========================================================================
+
+--- What this page explains ---
+The hub for one customer. First you filter and browse all clients (and GoO
+program-area profiles). Then you open one profile. That profile shows
+Financial, Operations, and CSM Outcomes for that client alone — not portfolio
+averages mixed in.
+
+--- What you see ---
+• List view: filters (client, coverage, ministry, program) + profile cards
+• Profile header: assigned CSM, coverage, contacts / references
+• Section 1 · Financial — revenue, contracts, allocation for this client
+• Section 2 · Operations — deployments and latest KPI snapshot for this client
+• Section 3 · CSM Outcomes — engagements, outcome tracker, action tracker, insights
+
+--- Data tables used ---
+T01 + T02 + T03            Client / ministry / program profile identity
+T04 + T05                  Assigned CSM and days
+T06 + T07                  Contracts and revenue (this client)
+T08 + T09                  Platform footprint / deployments
+T14 + T16                  Canonical metrics + latest ops facts
+T17                        Engagements
+T18 + T19 + Outcome_Action_Link + T20   Outcomes, KPI links, actions
+T21                        Insight context for this client
+
+========================================================================
+3. FINANCIAL
+========================================================================
+
+--- What this page explains ---
+Lens 1 across the portfolio. Commercial health: revenue performance, contract
+commitments, CSM effort versus what was sold, and who is still unassigned.
+Source system of truth: Salesforce (loaded into curated tables).
+
+--- What you see ---
+• Coverage mix and unassigned revenue
+• Allocation vs committed CSM days
+• ACV / contract and renewal signals
+• Client-level commercial ranking
+
+--- Data tables used ---
+T01_Client                 Who is covered / unassigned
+T05_CSM_Allocation         Days allocated
+T06_Contract               ACV, commitment, renewal date
+T07_Client_Revenue         Actual vs expected by month
+T04_CSM                    Who is allocated
+T22_ETL_Load_Log           Optional lineage for revenue extracts
+
+========================================================================
+4. OPERATIONS
+========================================================================
+
+--- What this page explains ---
+Lens 2 across the portfolio. Platform performance using one shared KPI
+language. NICE, Genesys, and Amazon Connect / EPCR may name the same metric
+differently in raw exports. In the database they all map to one Metric_ID
+(for example Average Handle Time).
+
+--- What you see ---
+• MVP operational metrics (service level, AHT, abandon, FCR, occupancy, etc.)
+• Trends at monthly grain
+• Filter by client / deployment / platform
+• Definitions and polarity notes from the metric catalogue
+
+--- Data tables used ---
+T08_Platform               NICE / Genesys / Connect catalogue
+T09_Deployment             Which instance the fact belongs to
+T14_Metric_Catalogue       Canonical KPI definition
+T15_Metric_Platform_Source Raw name → Metric_ID mapping
+T16_Operational_KPI_Fact   Cleaned facts (numerator, denominator)
+T01_Client                 Client filter
+T10–T13                    Capability reference (foundation; optional on screen)
+
+Golden rule: never average Metric_Value across months.
+Use DIVIDE(SUM(Numerator), SUM(Denominator)).
+
+========================================================================
+5. OUTCOMES
+========================================================================
+
+--- What this page explains ---
+Lens 3 across the portfolio. The advisory layer: what was agreed with
+customers, what work is in flight, and how to interpret operational moves.
+This is the layer that turns a dashboard into outcome-as-a-service.
+
+--- What you see ---
+• Outcome tracker (who raised, status, what it measures)
+• Action tracker linked many-to-many to outcomes
+• Engagements and customer priorities
+• Insight context (polarity — higher AHT can be good or bad)
+
+--- Data tables used ---
+T17_Engagement             Conversations and priorities
+T18_Business_Outcome       Agreed outcomes + status
+T19_Outcome_KPI            Outcome ↔ Metric_ID evidence
+T20_Action                 Actions / owners / due dates
+Outcome_Action_Link        Many-to-many outcome ↔ action
+T21_Insight_Context        Narrative interpretation of KPI moves
+T01 + T04                  Client and CSM filters
+T14 (via T19)              Canonical metric names for evidence
+
+========================================================================
+THE THREE DOMAINS (DATA LAYERS)
+========================================================================
+Each domain is a group of tables with one job. Shared masters and Governance
+sit beside them.
+
+--- Domain A — Financial (3 tables) ---
+Covers: money, contracts, and CSM effort versus commercial commitment.
+Reads from / is fed by: Salesforce Account, Opportunity / Contract, revenue
+extracts, staffing allocations.
+
+• T05_CSM_Allocation — who spends days where
+• T06_Contract — what was sold and when it renews
+• T07_Client_Revenue — monthly actual vs expected CAD
+Also uses Shared: T01_Client, T04_CSM (and T03 when GoO program-scoped).
+
+--- Domain B — Operations (9 tables) ---
+Covers: platforms in use, deployments, canonical KPI definitions,
+multi-platform name mapping, and cleaned KPI facts. This is where EPCR
+(Amazon Connect), NICE, and Genesys become comparable.
+
+Reads from / is fed by: platform OOTB reports and APIs → mapped in T15 →
+stored in T16.
+
+• T08_Platform / T09_Deployment — what is live where
+• T10–T13 — capability catalogue and client assessments
+• T14_Metric_Catalogue — the single KPI dictionary
+• T15_Metric_Platform_Source — raw aliases per platform
+• T16_Operational_KPI_Fact — cleaned measurable facts
+
+--- Domain C — CSM Outcomes (6 tables) ---
+Covers: customer conversations, agreed outcomes, actions, KPI evidence links,
+and insight narrative. Joins back to Operations through Metric_ID on T19 and T21.
+
+Reads from / is fed by: structured CSM input (not auto-extracted from platforms).
+
+• T17_Engagement — the conversation
+• T18_Business_Outcome — the promise
+• T19_Outcome_KPI — evidence against T14 metrics
+• T20_Action + Outcome_Action_Link — the work
+• T21_Insight_Context — how to read a metric move
+
+--- Shared (4) and Governance (2) ---
+• Shared: T01_Client, T02_Ministry, T03_Program_Area, T04_CSM
+• Governance: T22_ETL_Load_Log, T23_Client_Source_Map
+
+========================================================================
+COMPLETE LIST OF FOUNDATION TABLES
+========================================================================
+24 tables in the curated database. Raw Salesforce / NICE / Genesys / Connect
+extracts map into these — they are not the Power BI source of truth themselves.
+
+Domain        Table                              Definition
+------        -----                              ----------
+Shared        T01_Client                        Master customer. Every lens joins on Client_ID.
+Shared        T02_Ministry                      Optional GoO ministry under a client.
+Shared        T03_Program_Area                  Program / LOB under a ministry (Client 360 profile).
+Shared        T04_CSM                           CSM person master.
+Financial     T05_CSM_Allocation                CSM days allocated to a client / program.
+Financial     T06_Contract                      Contracts, ACV, committed CSM days, renewals.
+Financial     T07_Client_Revenue                Monthly actual vs expected revenue.
+Operations    T08_Platform                      NICE, Genesys, Amazon Connect (EPCR variant).
+Operations    T09_Deployment                    Live platform instance for a client.
+Operations    T10_Capability_Domain             Groups for capability catalogue.
+Operations    T11_Capability_Catalogue          Canonical platform features.
+Operations    T12_Capability_Platform_Support   Which platform supports which capability.
+Operations    T13_Client_Capability             Entitled / activated assessment per deployment.
+Operations    T14_Metric_Catalogue              ONE canonical KPI entity (e.g. AHT).
+Operations    T15_Metric_Platform_Source        Maps raw platform names → T14 Metric_ID.
+Operations    T16_Operational_KPI_Fact          Cleaned monthly KPI facts (num / den).
+Outcomes      T17_Engagement                    CSM conversations and customer priorities.
+Outcomes      T18_Business_Outcome              Agreed outcomes and status.
+Outcomes      T19_Outcome_KPI                   Links outcome → canonical Metric_ID.
+Outcomes      T20_Action                        Work items that deliver outcomes.
+Outcomes      Outcome_Action_Link               Many-to-many outcomes ↔ actions.
+Outcomes      T21_Insight_Context               Why a metric move is good or bad.
+Governance    T22_ETL_Load_Log                  Extract / load lineage.
+Governance    T23_Client_Source_Map             Which source systems feed each client.
+
+========================================================================
+DATABASE RELATIONSHIPS, KEYS, AND CONSTRAINTS
+========================================================================
+This section is for anyone building the curated MySQL database. It explains
+how tables connect, what Primary Keys and Foreign Keys mean in this model,
+and the professional relationship diagram.
+
+--- Key terms ---
+• Primary Key (PK) — unique ID for one row in a table.
+  Example: Client_ID uniquely identifies one customer in T01_Client.
+• Foreign Key (FK) — a column that points to a PK in another table.
+  Example: T07_Client_Revenue.Client_ID must exist in T01_Client.
+• Natural key — business ID from a source system (e.g. Salesforce_Account_ID).
+  We still use our own PK and store the natural key as a unique attribute.
+• Nullable FK — optional relationship.
+  Example: Program_Area_ID is NULL for non-GoO clients.
+• Bridge / junction table — resolves many-to-many.
+  Example: Outcome_Action_Link; T15 connects metrics to platforms.
+• ON DELETE RESTRICT — cannot delete a parent while children still reference it.
+• ON DELETE CASCADE — deleting the parent removes dependent bridge rows.
+• ON DELETE SET NULL — child keeps the row but clears the optional FK.
+
+--- Master rule ---
+T01_Client.Client_ID is the master join key for Financial, Operations, and
+Outcomes. If a fact cannot answer "which client?", it does not belong in this
+database.
+
+--- Relationship diagram (logical ER) ---
+
+T01_Client (PK: Client_ID)
+  │
+  ├── T02_Ministry (PK: Ministry_ID, FK: Client_ID)
+  │     └── T03_Program_Area (PK: Program_Area_ID, FK: Ministry_ID, Client_ID)
+  │
+  ├── T04_CSM (PK: CSM_ID)  ← referenced by allocations, engagements, outcomes
+  │
+  ├── FINANCIAL
+  │     T05_CSM_Allocation (PK: Allocation_ID
+  │                        FK: Client_ID, CSM_ID, Program_Area_ID?)
+  │     T06_Contract       (PK: Contract_ID, FK: Client_ID)
+  │     T07_Client_Revenue (PK: Revenue_ID, FK: Client_ID, Extract_ID?)
+  │
+  ├── OPERATIONS
+  │     T08_Platform (PK: Platform_ID)
+  │       └── T09_Deployment (PK: Deployment_ID
+  │                          FK: Client_ID, Platform_ID, Program_Area_ID?)
+  │             ├── T13_Client_Capability (FK: Deployment_ID, Capability_ID, Client_ID)
+  │             └── T16_Operational_KPI_Fact (FK: Deployment_ID, Metric_ID, Client_ID)
+  │
+  │     T10_Capability_Domain (PK: Domain_ID)
+  │       └── T11_Capability_Catalogue (PK: Capability_ID, FK: Domain_ID)
+  │             ├── T12_Capability_Platform_Support (PK: Capability_ID+Platform_ID)
+  │             └── T13_Client_Capability
+  │
+  │     T14_Metric_Catalogue (PK: Metric_ID)     ← canonical KPI entity
+  │       ├── T15_Metric_Platform_Source (PK: Metric_ID+Platform_ID)
+  │       ├── T16_Operational_KPI_Fact
+  │       ├── T19_Outcome_KPI
+  │       └── T21_Insight_Context
+  │
+  └── OUTCOMES
+        T17_Engagement (PK: Engagement_ID, FK: Client_ID, CSM_ID?, Program_Area_ID?)
+          └── T18_Business_Outcome (PK: Outcome_ID, FK: Client_ID, Engagement_ID?)
+                ├── T19_Outcome_KPI (FK: Outcome_ID, Metric_ID, Deployment_ID?)
+                ├── Outcome_Action_Link (FK: Outcome_ID, Action_ID)  ← M:N
+                └── T21_Insight_Context (optional Linked_Outcome_ID)
+        T20_Action (PK: Action_ID, FK: Client_ID, Outcome_ID?, …)
+          └── Outcome_Action_Link
+
+GOVERNANCE
+  T22_ETL_Load_Log (PK: Extract_ID) ← T07, T16
+  T23_Client_Source_Map (PK: Client_ID+Source_System, FK: Client_ID)
+
+--- Foreign-key catalogue (build order) ---
+Create parents before children. The MySQL script already uses a safe create order.
+
+Child table                    FK column(s)                         Parent table.PK                      Notes
+-----------------------------  -----------------------------------  -----------------------------------  --------------------
+T02_Ministry                   Client_ID                            T01_Client.Client_ID                 Required
+T03_Program_Area               Ministry_ID                          T02_Ministry.Ministry_ID             Required
+T03_Program_Area               Client_ID                            T01_Client.Client_ID                 Denormalized filter
+T05_CSM_Allocation             Client_ID                            T01_Client.Client_ID                 Required
+T05_CSM_Allocation             CSM_ID                               T04_CSM.CSM_ID                       Required
+T05_CSM_Allocation             Program_Area_ID                      T03_Program_Area.Program_Area_ID     Nullable
+T06_Contract                   Client_ID                            T01_Client.Client_ID                 Required
+T07_Client_Revenue             Client_ID                            T01_Client.Client_ID                 Required
+T07_Client_Revenue             Extract_ID                           T22_ETL_Load_Log.Extract_ID          Nullable lineage
+T09_Deployment                 Client_ID                            T01_Client.Client_ID                 Required
+T09_Deployment                 Platform_ID                          T08_Platform.Platform_ID             Required
+T09_Deployment                 Program_Area_ID                      T03_Program_Area.Program_Area_ID     Nullable
+T11_Capability_Catalogue       Domain_ID                            T10_Capability_Domain.Domain_ID      Required
+T12_…_Support                  Capability_ID + Platform_ID          T11 + T08                            Composite PK bridge
+T13_Client_Capability          Deployment_ID / Capability_ID / Client_ID   T09 / T11 / T01               Assessment fact
+T15_Metric_Platform_Source     Metric_ID + Platform_ID              T14 + T08                            Raw-name map
+T16_Operational_KPI_Fact       Client_ID / Deployment_ID / Metric_ID   T01 / T09 / T14                   Cleaned facts
+T16_Operational_KPI_Fact       Extract_ID                           T22_ETL_Load_Log.Extract_ID          Nullable lineage
+T17_Engagement                 Client_ID                            T01_Client.Client_ID                 Required
+T18_Business_Outcome           Client_ID / Engagement_ID?           T01 / T17                            Agreed outcomes
+T19_Outcome_KPI                Outcome_ID / Metric_ID               T18 / T14                            Outcomes ↔ Ops
+T20_Action                     Client_ID / Outcome_ID?              T01 / T18                            Primary + M:N
+Outcome_Action_Link            Outcome_ID + Action_ID               T18 + T20                            M:N junction
+T21_Insight_Context            Client_ID / Metric_ID                T01 / T14                            Polarity narrative
+T23_Client_Source_Map          Client_ID                            T01_Client.Client_ID                 Source registry
+
+--- Critical patterns ---
+• Ops multi-platform: many raw names → T15 → one T14.Metric_ID → many T16 facts.
+• Outcomes evidence: T18 → T19 → T14 (same Metric_ID as Operations).
+• Actions M:N: always maintain Outcome_Action_Link; Outcome_ID on T20 is only a convenience primary link.
+• Ratio metrics in T16: store Numerator and Denominator; BI uses SUM(num)/SUM(den).
+
+========================================================================
+MYSQL SCRIPT TO BUILD THESE TABLES
+========================================================================
+Companion file: docs/csm_foundation_mysql.sql
+
+Run against MySQL 8+:
+  mysql -u root -p < docs/csm_foundation_mysql.sql
+
+It creates database csm_intelligence, drops existing foundation tables safely,
+then creates all 24 tables with PRIMARY KEY, FOREIGN KEY, indexes, and comments.
+
+----- BEGIN SQL -----
+-- =============================================================================
+-- CSM Intelligence — curated foundation schema (MySQL 8+)
+-- One database · three lenses · Client_ID is the master join key
+-- =============================================================================
+-- Usage:
+--   mysql -u root -p < docs/csm_foundation_mysql.sql
+-- Or:
+--   SOURCE /path/to/csm_foundation_mysql.sql;
+-- =============================================================================
+
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+CREATE DATABASE IF NOT EXISTS csm_intelligence
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+
+USE csm_intelligence;
+
+-- Drop in reverse dependency order (safe re-run)
+DROP TABLE IF EXISTS Outcome_Action_Link;
+DROP TABLE IF EXISTS T21_Insight_Context;
+DROP TABLE IF EXISTS T20_Action;
+DROP TABLE IF EXISTS T19_Outcome_KPI;
+DROP TABLE IF EXISTS T18_Business_Outcome;
+DROP TABLE IF EXISTS T17_Engagement;
+DROP TABLE IF EXISTS T16_Operational_KPI_Fact;
+DROP TABLE IF EXISTS T15_Metric_Platform_Source;
+DROP TABLE IF EXISTS T13_Client_Capability;
+DROP TABLE IF EXISTS T12_Capability_Platform_Support;
+DROP TABLE IF EXISTS T11_Capability_Catalogue;
+DROP TABLE IF EXISTS T10_Capability_Domain;
+DROP TABLE IF EXISTS T09_Deployment;
+DROP TABLE IF EXISTS T07_Client_Revenue;
+DROP TABLE IF EXISTS T06_Contract;
+DROP TABLE IF EXISTS T05_CSM_Allocation;
+DROP TABLE IF EXISTS T03_Program_Area;
+DROP TABLE IF EXISTS T02_Ministry;
+DROP TABLE IF EXISTS T23_Client_Source_Map;
+DROP TABLE IF EXISTS T14_Metric_Catalogue;
+DROP TABLE IF EXISTS T08_Platform;
+DROP TABLE IF EXISTS T04_CSM;
+DROP TABLE IF EXISTS T01_Client;
+DROP TABLE IF EXISTS T22_ETL_Load_Log;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- -----------------------------------------------------------------------------
+-- Governance (create early so facts can FK to Extract_ID)
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE T22_ETL_Load_Log (
+  Extract_ID      VARCHAR(64)  NOT NULL,
+  Source_System   VARCHAR(64)  NULL,
+  Loaded_At       DATETIME     NULL,
+  Row_Count       INT          NULL,
+  Load_Status     VARCHAR(32)  NULL,
+  Notes           TEXT         NULL,
+  PRIMARY KEY (Extract_ID)
+) ENGINE=InnoDB COMMENT='Extract/load lineage for financial and ops facts';
+
+-- -----------------------------------------------------------------------------
+-- Shared masters
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE T01_Client (
+  Client_ID                 VARCHAR(32)  NOT NULL,
+  Client_Name               VARCHAR(255) NOT NULL,
+  Client_Type               VARCHAR(64)  NULL,
+  Uses_Ministry_Hierarchy   CHAR(1)      NOT NULL DEFAULT 'N'
+                            COMMENT 'Y = GoO-style hierarchy; N = flat client',
+  Segment                   VARCHAR(64)  NULL,
+  Industry                  VARCHAR(128) NULL,
+  Region                    VARCHAR(128) NULL,
+  Account_Owner             VARCHAR(128) NULL,
+  CSM_Coverage_Status       VARCHAR(64)  NULL,
+  Client_Status             VARCHAR(64)  NULL,
+  Salesforce_Account_ID     VARCHAR(64)  NULL,
+  Client_Since              DATE         NULL,
+  Contact_Who               TEXT         NULL,
+  Contact_Details           TEXT         NULL,
+  Reference_Notes           TEXT         NULL,
+  PRIMARY KEY (Client_ID),
+  UNIQUE KEY uq_t01_sf_account (Salesforce_Account_ID)
+) ENGINE=InnoDB COMMENT='Master customer — all lenses join on Client_ID';
+
+CREATE TABLE T02_Ministry (
+  Ministry_ID          VARCHAR(32)  NOT NULL,
+  Client_ID            VARCHAR(32)  NOT NULL,
+  Ministry_Name        VARCHAR(255) NOT NULL,
+  Ministry_Short_Name  VARCHAR(64)  NULL,
+  Ministry_Status      VARCHAR(64)  NULL,
+  PRIMARY KEY (Ministry_ID),
+  KEY ix_t02_client (Client_ID),
+  CONSTRAINT fk_t02_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Optional ministry under hierarchical client';
+
+CREATE TABLE T03_Program_Area (
+  Program_Area_ID      VARCHAR(32)  NOT NULL,
+  Ministry_ID          VARCHAR(32)  NOT NULL,
+  Client_ID            VARCHAR(32)  NOT NULL,
+  Program_Area_Name    VARCHAR(255) NOT NULL,
+  Program_Short_Name   VARCHAR(64)  NULL,
+  LOB_Code             VARCHAR(64)  NULL,
+  Program_Area_Status  VARCHAR(64)  NULL,
+  PRIMARY KEY (Program_Area_ID),
+  KEY ix_t03_ministry (Ministry_ID),
+  KEY ix_t03_client (Client_ID),
+  CONSTRAINT fk_t03_ministry
+    FOREIGN KEY (Ministry_ID) REFERENCES T02_Ministry (Ministry_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t03_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Program area / LOB — independent Client 360 profile when used';
+
+CREATE TABLE T04_CSM (
+  CSM_ID                 VARCHAR(32)  NOT NULL,
+  CSM_Name               VARCHAR(128) NOT NULL,
+  CSM_Role               VARCHAR(64)  NULL,
+  CSM_Team               VARCHAR(64)  NULL,
+  Monthly_Capacity_Days  DECIMAL(8,2) NULL,
+  CSM_Status             VARCHAR(64)  NULL,
+  PRIMARY KEY (CSM_ID)
+) ENGINE=InnoDB COMMENT='CSM person master';
+
+CREATE TABLE T23_Client_Source_Map (
+  Client_ID           VARCHAR(32)  NOT NULL,
+  Source_System       VARCHAR(64)  NOT NULL,
+  Source_Natural_Key  VARCHAR(128) NULL,
+  Notes               TEXT         NULL,
+  PRIMARY KEY (Client_ID, Source_System),
+  CONSTRAINT fk_t23_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Which raw systems feed each client';
+
+-- -----------------------------------------------------------------------------
+-- Financial
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE T05_CSM_Allocation (
+  Allocation_ID              VARCHAR(32)  NOT NULL,
+  Client_ID                  VARCHAR(32)  NOT NULL,
+  Program_Area_ID            VARCHAR(32)  NULL COMMENT 'Nullable — required only when scoped to a PA',
+  CSM_ID                     VARCHAR(32)  NOT NULL,
+  Allocation_Start           DATE         NOT NULL,
+  Allocation_End             DATE         NULL,
+  Allocated_Days_Per_Month   DECIMAL(8,2) NULL,
+  Allocation_Type            VARCHAR(64)  NULL,
+  Allocation_Status          VARCHAR(64)  NULL,
+  Notes                      TEXT         NULL,
+  PRIMARY KEY (Allocation_ID),
+  KEY ix_t05_client (Client_ID),
+  KEY ix_t05_csm (CSM_ID),
+  KEY ix_t05_program (Program_Area_ID),
+  CONSTRAINT fk_t05_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t05_csm
+    FOREIGN KEY (CSM_ID) REFERENCES T04_CSM (CSM_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t05_program
+    FOREIGN KEY (Program_Area_ID) REFERENCES T03_Program_Area (Program_Area_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='CSM days allocated to client / optional program';
+
+CREATE TABLE T06_Contract (
+  Contract_ID                   VARCHAR(32)     NOT NULL,
+  Client_ID                     VARCHAR(32)     NOT NULL,
+  Product_Service               VARCHAR(255)    NULL,
+  Contract_Start                DATE            NULL,
+  Contract_End                  DATE            NULL,
+  Renewal_Date                  DATE            NULL,
+  Annual_Contract_Value_CAD     DECIMAL(14,2)   NULL,
+  CSM_Commitment                VARCHAR(128)    NULL,
+  CSM_Committed_Days_Per_Month  DECIMAL(8,2)    NULL,
+  Contract_Status               VARCHAR(64)     NULL,
+  Salesforce_Opportunity_ID     VARCHAR(64)     NULL,
+  PRIMARY KEY (Contract_ID),
+  KEY ix_t06_client (Client_ID),
+  KEY ix_t06_renewal (Renewal_Date),
+  CONSTRAINT fk_t06_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Commercial contract and CSM commitment';
+
+CREATE TABLE T07_Client_Revenue (
+  Revenue_ID            VARCHAR(32)     NOT NULL,
+  Client_ID             VARCHAR(32)     NOT NULL,
+  Period_Start          DATE            NOT NULL COMMENT 'Month start',
+  Revenue_Category      VARCHAR(64)     NULL,
+  Actual_Revenue_CAD    DECIMAL(14,2)   NULL,
+  Expected_Revenue_CAD  DECIMAL(14,2)   NULL,
+  Revenue_Status        VARCHAR(64)     NULL,
+  Source_System         VARCHAR(64)     NULL,
+  Extract_ID            VARCHAR(64)     NULL,
+  PRIMARY KEY (Revenue_ID),
+  KEY ix_t07_client_period (Client_ID, Period_Start),
+  CONSTRAINT fk_t07_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t07_extract
+    FOREIGN KEY (Extract_ID) REFERENCES T22_ETL_Load_Log (Extract_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Monthly actual vs expected revenue';
+
+-- -----------------------------------------------------------------------------
+-- Operations
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE T08_Platform (
+  Platform_ID     VARCHAR(32)  NOT NULL COMMENT 'NICE | AMZ | GEN',
+  Platform_Name   VARCHAR(128) NOT NULL,
+  Vendor          VARCHAR(128) NULL,
+  Platform_Type   VARCHAR(64)  NULL,
+  Is_Benchmark    CHAR(1)      NULL DEFAULT 'N',
+  Notes           TEXT         NULL,
+  PRIMARY KEY (Platform_ID)
+) ENGINE=InnoDB COMMENT='Platform catalogue (NICE, Genesys, Amazon Connect)';
+
+CREATE TABLE T09_Deployment (
+  Deployment_ID        VARCHAR(32)  NOT NULL,
+  Client_ID            VARCHAR(32)  NOT NULL,
+  Platform_ID          VARCHAR(32)  NOT NULL,
+  Program_Area_ID      VARCHAR(32)  NULL,
+  Deployment_Name      VARCHAR(255) NULL,
+  Platform_Variant     VARCHAR(64)  NULL COMMENT 'e.g. EPCR for GoO Connect',
+  Environment          VARCHAR(64)  NULL,
+  Instance_Tenant_ID   VARCHAR(128) NULL,
+  Go_Live_Date         DATE         NULL,
+  Deployment_Status    VARCHAR(64)  NULL,
+  WFM_Enabled          CHAR(1)      NULL,
+  QM_Enabled           CHAR(1)      NULL,
+  Deployment_Key       VARCHAR(128) NULL,
+  PRIMARY KEY (Deployment_ID),
+  KEY ix_t09_client (Client_ID),
+  KEY ix_t09_platform (Platform_ID),
+  KEY ix_t09_program (Program_Area_ID),
+  CONSTRAINT fk_t09_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t09_platform
+    FOREIGN KEY (Platform_ID) REFERENCES T08_Platform (Platform_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t09_program
+    FOREIGN KEY (Program_Area_ID) REFERENCES T03_Program_Area (Program_Area_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Live platform instance for a client';
+
+CREATE TABLE T10_Capability_Domain (
+  Domain_ID           VARCHAR(32)  NOT NULL,
+  Domain_Name         VARCHAR(128) NOT NULL,
+  Architecture_Layer  VARCHAR(64)  NULL,
+  Sort_Order          INT          NULL,
+  Feature_Count       INT          NULL,
+  PRIMARY KEY (Domain_ID)
+) ENGINE=InnoDB COMMENT='Capability domain grouping';
+
+CREATE TABLE T11_Capability_Catalogue (
+  Capability_ID       VARCHAR(32)  NOT NULL,
+  Domain_ID           VARCHAR(32)  NOT NULL,
+  Feature_Name        VARCHAR(255) NOT NULL,
+  Description         TEXT         NULL,
+  Platform_Component  VARCHAR(128) NULL,
+  Capability_Tier     VARCHAR(64)  NULL,
+  Maturity_Weight     DECIMAL(8,4) NULL,
+  Benchmark_Source    VARCHAR(128) NULL,
+  Validation_Status   VARCHAR(64)  NULL,
+  PRIMARY KEY (Capability_ID),
+  KEY ix_t11_domain (Domain_ID),
+  CONSTRAINT fk_t11_domain
+    FOREIGN KEY (Domain_ID) REFERENCES T10_Capability_Domain (Domain_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Canonical capability / feature catalogue';
+
+CREATE TABLE T12_Capability_Platform_Support (
+  Capability_ID   VARCHAR(32)  NOT NULL,
+  Platform_ID     VARCHAR(32)  NOT NULL,
+  Support_Level   VARCHAR(64)  NULL COMMENT 'Native | Partial | Via add-on | N/A',
+  Notes           TEXT         NULL,
+  PRIMARY KEY (Capability_ID, Platform_ID),
+  CONSTRAINT fk_t12_capability
+    FOREIGN KEY (Capability_ID) REFERENCES T11_Capability_Catalogue (Capability_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_t12_platform
+    FOREIGN KEY (Platform_ID) REFERENCES T08_Platform (Platform_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Capability support by platform';
+
+CREATE TABLE T13_Client_Capability (
+  Deployment_Capability_ID  VARCHAR(32)  NOT NULL,
+  Client_ID                 VARCHAR(32)  NOT NULL,
+  Deployment_ID             VARCHAR(32)  NOT NULL,
+  Capability_ID             VARCHAR(32)  NOT NULL,
+  Entitled                  CHAR(1)      NULL,
+  Activated                 CHAR(1)      NULL,
+  Adoption_Status           VARCHAR(64)  NULL,
+  Assessment_Date           DATE         NULL,
+  Evidence_Source           VARCHAR(128) NULL,
+  Domain_ID                 VARCHAR(32)  NULL,
+  Maturity_Weight           DECIMAL(8,4) NULL,
+  Adoption_Score            DECIMAL(8,4) NULL,
+  Weighted_Score            DECIMAL(12,4) NULL,
+  Weighted_Max              DECIMAL(12,4) NULL,
+  PRIMARY KEY (Deployment_Capability_ID),
+  UNIQUE KEY uq_t13_dep_cap (Deployment_ID, Capability_ID),
+  KEY ix_t13_client (Client_ID),
+  CONSTRAINT fk_t13_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t13_deployment
+    FOREIGN KEY (Deployment_ID) REFERENCES T09_Deployment (Deployment_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_t13_capability
+    FOREIGN KEY (Capability_ID) REFERENCES T11_Capability_Catalogue (Capability_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Per-deployment capability assessment';
+
+CREATE TABLE T14_Metric_Catalogue (
+  Metric_ID                     VARCHAR(32)  NOT NULL COMMENT 'e.g. MET-015',
+  Operational_Domain            VARCHAR(128) NULL,
+  Metric_Name                   VARCHAR(255) NOT NULL,
+  Business_Definition           TEXT         NOT NULL,
+  What_It_Measures              TEXT         NULL,
+  Unit                          VARCHAR(64)  NULL,
+  Calculation_Logic             TEXT         NULL,
+  Aggregation_Method            VARCHAR(128) NULL COMMENT 'Prefer weighted ratio',
+  Availability_Classification   VARCHAR(64)  NULL,
+  Polarity                      VARCHAR(64)  NULL COMMENT 'Higher / Lower / Context-dependent',
+  Comparability_Notes           TEXT         NULL,
+  In_MVP                        CHAR(1)      NULL DEFAULT 'N',
+  PRIMARY KEY (Metric_ID)
+) ENGINE=InnoDB COMMENT='Canonical operational KPI dictionary — one row per business metric';
+
+CREATE TABLE T15_Metric_Platform_Source (
+  Metric_ID            VARCHAR(32)  NOT NULL,
+  Platform_ID          VARCHAR(32)  NOT NULL,
+  Source_Metric_Name   VARCHAR(255) NULL COMMENT 'As named in raw/OOTB extract',
+  Source_Field_Code    VARCHAR(128) NULL,
+  OOTB_Report_Location TEXT         NULL,
+  Unit_As_Source       VARCHAR(64)  NULL,
+  Transform_Notes      TEXT         NULL,
+  Validation_Status    VARCHAR(64)  NULL,
+  PRIMARY KEY (Metric_ID, Platform_ID),
+  CONSTRAINT fk_t15_metric
+    FOREIGN KEY (Metric_ID) REFERENCES T14_Metric_Catalogue (Metric_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_t15_platform
+    FOREIGN KEY (Platform_ID) REFERENCES T08_Platform (Platform_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Maps NICE/Genesys/Connect raw names to one Metric_ID';
+
+CREATE TABLE T16_Operational_KPI_Fact (
+  Fact_ID             VARCHAR(64)     NOT NULL,
+  Client_ID           VARCHAR(32)     NOT NULL,
+  Deployment_ID       VARCHAR(32)     NOT NULL,
+  Metric_ID           VARCHAR(32)     NOT NULL,
+  Period_Start        DATE            NOT NULL COMMENT 'Month start for MVP',
+  Reporting_Grain     VARCHAR(32)     NULL COMMENT 'Month | Day | Interval',
+  Channel             VARCHAR(64)     NULL,
+  Numerator           DECIMAL(18,4)   NULL,
+  Denominator         DECIMAL(18,4)   NULL,
+  Metric_Value        DECIMAL(18,6)   NULL COMMENT 'Do not average across rows in BI',
+  Data_Status         VARCHAR(64)     NULL,
+  Source_Platform_ID  VARCHAR(32)     NULL,
+  Extract_ID          VARCHAR(64)     NULL,
+  PRIMARY KEY (Fact_ID),
+  KEY ix_t16_client_metric_period (Client_ID, Metric_ID, Period_Start),
+  KEY ix_t16_deployment_period (Deployment_ID, Period_Start),
+  CONSTRAINT fk_t16_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t16_deployment
+    FOREIGN KEY (Deployment_ID) REFERENCES T09_Deployment (Deployment_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t16_metric
+    FOREIGN KEY (Metric_ID) REFERENCES T14_Metric_Catalogue (Metric_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t16_platform
+    FOREIGN KEY (Source_Platform_ID) REFERENCES T08_Platform (Platform_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t16_extract
+    FOREIGN KEY (Extract_ID) REFERENCES T22_ETL_Load_Log (Extract_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Cleaned operational KPI facts';
+
+-- -----------------------------------------------------------------------------
+-- Outcomes
+-- -----------------------------------------------------------------------------
+
+CREATE TABLE T17_Engagement (
+  Engagement_ID          VARCHAR(32)  NOT NULL,
+  Client_ID              VARCHAR(32)  NOT NULL,
+  Program_Area_ID        VARCHAR(32)  NULL,
+  Engagement_Date        DATE         NOT NULL,
+  Engagement_Type        VARCHAR(64)  NULL,
+  CSM_ID                 VARCHAR(32)  NULL,
+  Customer_Participants  TEXT         NULL,
+  Customer_Priorities    TEXT         NULL,
+  Key_Observations       TEXT         NULL,
+  Decisions_Agreed       TEXT         NULL,
+  Next_Review_Date       DATE         NULL,
+  PRIMARY KEY (Engagement_ID),
+  KEY ix_t17_client (Client_ID),
+  KEY ix_t17_csm (CSM_ID),
+  CONSTRAINT fk_t17_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t17_program
+    FOREIGN KEY (Program_Area_ID) REFERENCES T03_Program_Area (Program_Area_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t17_csm
+    FOREIGN KEY (CSM_ID) REFERENCES T04_CSM (CSM_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='CSM engagement / conversation record';
+
+CREATE TABLE T18_Business_Outcome (
+  Outcome_ID               VARCHAR(32)     NOT NULL,
+  Client_ID                VARCHAR(32)     NOT NULL,
+  Program_Area_ID          VARCHAR(32)     NULL,
+  Engagement_ID            VARCHAR(32)     NULL,
+  Outcome_Name             VARCHAR(255)    NOT NULL,
+  Outcome_Description      TEXT            NULL,
+  Strategic_Priority       VARCHAR(64)     NULL,
+  Customer_Sponsor_Role    VARCHAR(128)    NULL,
+  CSM_ID                   VARCHAR(32)     NULL,
+  Agreed_Date              DATE            NULL,
+  Target_Date              DATE            NULL,
+  Outcome_Status           VARCHAR(64)     NULL,
+  Est_Financial_Value_CAD  DECIMAL(14,2)   NULL,
+  Value_Type               VARCHAR(64)     NULL,
+  Customer_Validated       CHAR(1)         NULL,
+  Outcome_Key              VARCHAR(64)     NULL,
+  Raised_By                VARCHAR(128)    NULL,
+  Raised_Date              DATE            NULL,
+  Measuring                TEXT            NULL,
+  Last_Updated             DATETIME        NULL,
+  PRIMARY KEY (Outcome_ID),
+  KEY ix_t18_client (Client_ID),
+  KEY ix_t18_status (Outcome_Status),
+  CONSTRAINT fk_t18_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t18_program
+    FOREIGN KEY (Program_Area_ID) REFERENCES T03_Program_Area (Program_Area_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t18_engagement
+    FOREIGN KEY (Engagement_ID) REFERENCES T17_Engagement (Engagement_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t18_csm
+    FOREIGN KEY (CSM_ID) REFERENCES T04_CSM (CSM_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Agreed business outcomes';
+
+CREATE TABLE T19_Outcome_KPI (
+  Outcome_KPI_ID    VARCHAR(32)     NOT NULL,
+  Outcome_ID        VARCHAR(32)     NOT NULL,
+  Client_ID         VARCHAR(32)     NOT NULL,
+  Deployment_ID     VARCHAR(32)     NULL,
+  Metric_ID         VARCHAR(32)     NOT NULL,
+  KPI_Role          VARCHAR(64)     NULL,
+  Desired_Direction VARCHAR(32)     NULL COMMENT 'Up | Down | Hold',
+  Baseline_Value    DECIMAL(18,6)   NULL,
+  Baseline_Period   VARCHAR(32)     NULL,
+  Target_Value      DECIMAL(18,6)   NULL,
+  Target_Period     VARCHAR(32)     NULL,
+  Tolerance_Pct     DECIMAL(8,4)    NULL,
+  Current_Value     DECIMAL(18,6)   NULL,
+  Progress_Pct      DECIMAL(8,4)    NULL,
+  Status_Flag       VARCHAR(64)     NULL,
+  PRIMARY KEY (Outcome_KPI_ID),
+  KEY ix_t19_outcome (Outcome_ID),
+  KEY ix_t19_metric (Metric_ID),
+  CONSTRAINT fk_t19_outcome
+    FOREIGN KEY (Outcome_ID) REFERENCES T18_Business_Outcome (Outcome_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_t19_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t19_deployment
+    FOREIGN KEY (Deployment_ID) REFERENCES T09_Deployment (Deployment_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t19_metric
+    FOREIGN KEY (Metric_ID) REFERENCES T14_Metric_Catalogue (Metric_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB COMMENT='Bridge: outcome evidence against canonical Metric_ID';
+
+CREATE TABLE T20_Action (
+  Action_ID              VARCHAR(32)  NOT NULL,
+  Outcome_ID             VARCHAR(32)  NULL COMMENT 'Primary/legacy link; M:N via Outcome_Action_Link',
+  Client_ID              VARCHAR(32)  NOT NULL,
+  Program_Area_ID        VARCHAR(32)  NULL,
+  Origin_Engagement_ID   VARCHAR(32)  NULL,
+  Action_Description     TEXT         NOT NULL,
+  Action_Type            VARCHAR(64)  NULL,
+  Related_Capability_ID  VARCHAR(32)  NULL,
+  Action_Owner           VARCHAR(128) NULL,
+  Owner_Type             VARCHAR(64)  NULL,
+  Priority               VARCHAR(32)  NULL,
+  Due_Date               DATE         NULL,
+  Action_Status          VARCHAR(64)  NULL,
+  Completion_Date        DATE         NULL,
+  Evidence_Notes         TEXT         NULL,
+  Raised_By              VARCHAR(128) NULL,
+  Raised_Date            DATE         NULL,
+  Measuring              TEXT         NULL,
+  Last_Updated           DATETIME     NULL,
+  PRIMARY KEY (Action_ID),
+  KEY ix_t20_client (Client_ID),
+  KEY ix_t20_status (Action_Status),
+  CONSTRAINT fk_t20_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t20_outcome
+    FOREIGN KEY (Outcome_ID) REFERENCES T18_Business_Outcome (Outcome_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t20_program
+    FOREIGN KEY (Program_Area_ID) REFERENCES T03_Program_Area (Program_Area_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t20_engagement
+    FOREIGN KEY (Origin_Engagement_ID) REFERENCES T17_Engagement (Engagement_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t20_capability
+    FOREIGN KEY (Related_Capability_ID) REFERENCES T11_Capability_Catalogue (Capability_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Actions that deliver outcomes';
+
+CREATE TABLE Outcome_Action_Link (
+  Link_ID       VARCHAR(32)  NOT NULL,
+  Client_ID     VARCHAR(32)  NOT NULL,
+  Outcome_ID    VARCHAR(32)  NOT NULL,
+  Action_ID     VARCHAR(32)  NOT NULL,
+  Contribution  VARCHAR(64)  NULL COMMENT 'Primary | Supporting',
+  PRIMARY KEY (Link_ID),
+  UNIQUE KEY uq_outcome_action (Outcome_ID, Action_ID),
+  CONSTRAINT fk_oal_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_oal_outcome
+    FOREIGN KEY (Outcome_ID) REFERENCES T18_Business_Outcome (Outcome_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE,
+  CONSTRAINT fk_oal_action
+    FOREIGN KEY (Action_ID) REFERENCES T20_Action (Action_ID)
+    ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB COMMENT='Many-to-many outcomes ↔ actions';
+
+CREATE TABLE T21_Insight_Context (
+  Insight_ID            VARCHAR(32)  NOT NULL,
+  Client_ID             VARCHAR(32)  NOT NULL,
+  Deployment_ID         VARCHAR(32)  NULL,
+  Metric_ID             VARCHAR(32)  NOT NULL,
+  Observation_Start     DATE         NULL,
+  Observation_End       DATE         NULL,
+  Observed_Change       TEXT         NULL,
+  Interpretation        TEXT         NULL,
+  Context_Explanation   TEXT         NULL,
+  Linked_Outcome_ID     VARCHAR(32)  NULL,
+  Linked_Engagement_ID  VARCHAR(32)  NULL,
+  Financial_Link        TEXT         NULL,
+  Recorded_By_CSM_ID    VARCHAR(32)  NULL,
+  Recorded_Date         DATE         NULL,
+  Review_Date           DATE         NULL,
+  Insight_Key           VARCHAR(64)  NULL,
+  PRIMARY KEY (Insight_ID),
+  KEY ix_t21_client_metric (Client_ID, Metric_ID),
+  CONSTRAINT fk_t21_client
+    FOREIGN KEY (Client_ID) REFERENCES T01_Client (Client_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t21_deployment
+    FOREIGN KEY (Deployment_ID) REFERENCES T09_Deployment (Deployment_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t21_metric
+    FOREIGN KEY (Metric_ID) REFERENCES T14_Metric_Catalogue (Metric_ID)
+    ON UPDATE CASCADE ON DELETE RESTRICT,
+  CONSTRAINT fk_t21_outcome
+    FOREIGN KEY (Linked_Outcome_ID) REFERENCES T18_Business_Outcome (Outcome_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t21_engagement
+    FOREIGN KEY (Linked_Engagement_ID) REFERENCES T17_Engagement (Engagement_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL,
+  CONSTRAINT fk_t21_csm
+    FOREIGN KEY (Recorded_By_CSM_ID) REFERENCES T04_CSM (CSM_ID)
+    ON UPDATE CASCADE ON DELETE SET NULL
+) ENGINE=InnoDB COMMENT='Why a metric move is good or bad for this client';
+
+-- =============================================================================
+-- End of schema
+-- =============================================================================
+
+----- END SQL -----
+
+For column-level browsing in the prototype, open the in-app Data dictionary page.

@@ -1,39 +1,26 @@
-# EP Navigator — GoO Advisory & Outcomes Control Tower
+# CSM Intelligence Dashboard
 
-**React + TypeScript + Vite** front end for EP Navigator: navigation, LOB views,
-module map, and space for dashboards and governance—without a bundled cloud
-backend. SharePoint and Excel remain your structured data layer; this app is
-the UI layer only.
+React prototype of the Enterprise CSM Intelligence dashboard. It matures the earlier EP Navigator / GoO advisory app into a three-layer CSM control tower that your internal team can replicate in Power BI and an internal database.
+
+## Layers
+
+1. **Financial** — Salesforce actual vs expected revenue, contracts, CSM allocation and commitment  
+2. **Operational** — Platform-agnostic KPIs and EPCR benchmark capability maturity from NICE / Genesys / Amazon Connect  
+3. **CSM outcome** — Engagements, outcomes, linked KPIs, actions, and insight context
 
 ## Run locally
 
 ```bash
 npm install
+npm run extract:csm   # regenerates src/csm/data/csmSeed.json from data/*.xlsx
 npm run dev
 ```
 
-Open the URL Vite prints (usually `http://localhost:5173`).
+Open the Design page (`/design`) for the entity map, challenges to the Claude pack, measure definitions, and Power BI replication checklist.
 
-## Build
+## Source artefacts
 
-```bash
-npm run build
-npm run preview
-```
+- `data/CSM_Dashboard_Data_Model_MVP.xlsx` — table-per-tab mock model  
+- `data/Enterprise_CSM_Intelligence_Solution_Design.txt` — extracted text from the solution design Word doc  
 
-## AWS Amplify Hosting (static site only)
-
-`amplify.yml` runs `npm ci` and `npm run build`, publishing the `dist/` folder.
-No backend phase is defined in this repo.
-
-## Repository
-
-Remote: `https://github.com/alghotmya/GAdvisory` — default branch: `main`.
-
-## Positioning
-
-**EP Navigator** is a lightweight advisory workspace: outcomes, capabilities,
-gaps, actions, risks, training, KPIs, and monthly governance—presented in a
-clean React shell next to your existing trackers.
-
-Tagline: *From LOB requests to measurable outcomes.*
+Legacy EP Navigator screens remain under `/legacy`.

@@ -1,0 +1,809 @@
+ENTERPRISE CSMINTELLIGENCE & VALUE REALIZATION
+Data Integration and Solution Design Document
+Document Attribute
+Details
+Status
+Initial Design Draft
+Audience
+CSM Leadership, Jude (Data / Platform), BI and Data Integration Teams
+Purpose
+Define the proposed data architecture, integration approach, database structure and reporting requirements.
+Source Platforms
+NICE CXone, Amazon Connect, Genesys Cloud, Sales / CRM and structured CSM inputs
+1. Executive Overview
+The objective is to establish a centralized CSM Intelligence & Value Realization Data Platform that consolidates customer, commercial, operational and customer-success information from multiple sources into a consistent, structured and reportable data model.
+Relevant information is distributed across NICE CXone, Amazon Connect, Genesys Cloud, Sales / CRM and CSM engagement records. These sources have different structures, naming conventions, formats, reporting periods and levels of detail. Some extracts may be incomplete, inconsistent or uncleaned.
+The proposed solution introduces an Extract, Transform, Load (ETL) process to ingest source data, retain original extracts, cleanse and normalize information, and load it into a centralized database layer. The database becomes the common data foundation for the Power BI dashboard.
+The solution must also support structured CSM-entered information: customer objectives, meeting outcomes, advisory recommendations, risks, action plans and value realization. These records must be incorporated into the database design from the outset.
+2. Solution Objectives
+Consolidate data from multiple platforms and business sources into a centralized data layer.
+Normalize customer identifiers, data structures, metric definitions, reporting periods and units where appropriate.
+Preserve source integrity, including native values and definitions, for validation and traceability.
+Establish customer-level visibility across commercial, operational and CSM information.
+Capture customer context through structured CSM inputs.
+Connect operational performance and CSM interventions to measurable business outcomes.
+Provide a scalable foundation for Power BI dashboards and future analytics.
+Establish a repeatable data pipeline and refresh process rather than one-time manual consolidation.
+3. High-Level Solution Architecture
+The proposed architecture consists of five layers.
+Layer
+Purpose
+Examples / Activities
+1. Source Systems
+Collect source information
+NICE CXone, Amazon Connect, Genesys Cloud, Sales / CRM, CSM inputs
+2. Raw Data / Landing Zone
+Retain original extracts before transformation
+CSV / Excel, API responses, scheduled reports, CRM exports, structured forms
+3. ETL / Transformation
+Clean, validate, map and normalize source data
+Profiling, customer matching, metric mapping, validation, reconciliation
+4. Curated Database
+Store governed, structured data and relationships
+Customer, commercial, deployment, operational, context, outcomes and actions
+5. Power BI
+Present enterprise and customer-level intelligence
+Portfolio, Customer 360, operations, adoption, risk, advisory and value
+3.1 Source Systems
+Source
+Information Required
+Examples
+NICE CXone
+Operational and platform data
+Calls, users, queues, transfers, AHT, service level, adherence, QM
+Amazon Connect
+Operational and platform data
+Contacts, queues, agents, transfers, handle time, service level, WFM
+Genesys Cloud
+Operational and platform data
+Interactions, users, queues, performance, adherence, QM, WFM
+Sales / CRM
+Customer and commercial information
+Customer profile, revenue, contracts, CSM commitments, renewals, platform footprint
+CSM Input
+Customer context and outcomes
+Business objectives, meeting notes, risks, recommendations, action plans, success measures
+3.2 Raw Data / Landing Zone
+Extracted data should be stored in its original format before transformation. Each extract should include source system, customer identifier, platform/deployment identifier, extraction timestamp, reporting period, data owner, source report/API, file reference and refresh status.
+Design principle: Never discard the original extract. It provides a reference for reconciliation, troubleshooting and auditability.
+3.3 ETL / Data Transformation
+Data ingestion.
+Data profiling and quality assessment.
+Data cleansing.
+Customer and platform identification.
+Field mapping and standardization.
+Metric definition mapping.
+Data validation and reconciliation.
+Transformation into the agreed database structure.
+Loading into the curated data layer.
+Source Data
+Transformation Required
+Standardized Output
+Calls Handled / Contacts Handled / Interactions Answered
+Map equivalent concepts while retaining platform definitions
+Handled Contacts
+Agent / User / Employee
+Map to a common agent identifier where possible
+Agent
+Queue / Skill / Routing Queue
+Map to a common queue concept
+Queue
+Talk Time / Handle Time
+Validate calculation and included components
+Standardized Handle Time, source definition retained
+Inconsistent customer names
+Match against customer master
+Customer ID
+Different date/time formats
+Standardize timestamps and time zones
+Reporting Date / Timestamp
+Not every similarly named metric is automatically equivalent. AHT, occupancy, service level and adherence may use different calculation rules across platforms. Retain the native metric name, source definition, calculation and platform.
+CSM-entered information is a separate input stream. It should be captured through a controlled form or application and written into the appropriate database entities. It requires validation and governance, but not necessarily the same cleansing process as raw platform exports.
+3.4 Curated Database and Power BI
+Cleaned and standardized data is loaded into a centralized database. The database becomes the governed data foundation for Power BI, with common identifiers such as Customer ID, Deployment ID, Outcome ID and Action ID.
+Power BI should present portfolio overview, Customer 360, commercial and CSM coverage, operational performance, platform adoption, customer health and risk, advisory tracking, and business outcomes. The dashboard is a reporting layer, not the primary place where source or CSM information is maintained.
+4. End-to-End Data Flow
+NICE CXone ─────┐Amazon Connect ─┼──> RAW LANDING ZONE ──> ETL: CLEAN / VALIDATE / NORMALIZE / MAPGenesys Cloud ──┘                                  ▲                                                   │Sales / CRM ───────────────────────────────────────┤CSM Structured Input ──────────────────────────────┘                         │                         ▼              CENTRAL CURATED DATABASE      Customer • Commercial • Operational • Platform           Context • Outcomes • Recommendations                         │                         ▼              POWER BI SEMANTIC MODEL                         │                         ▼              ENTERPRISE CSM DASHBOARD
+CSM-entered information is a separate input stream. It should be captured through a controlled application/form and written directly to the appropriate database entities, with validation and ownership controls.
+5. Proposed Database Design
+The database should be centered on a customer master record, with related entities for commercial information, platform deployments, operational data, customer context and business outcomes. A customer may use multiple platforms—for example, Amazon Connect for voice, Genesys for WFM and NICE for QM—so the model must support multiple deployments per customer.
+5.1 Customer and Commercial Data
+Entity 1 – Customer Master
+Purpose: Primary customer record and common reference point across all source systems.
+Field
+Description
+Customer ID (PK)
+Unique internal customer identifier
+Customer Name / Legal Name
+Standardized customer and registered business names
+Customer Segment
+Strategic, Enterprise, ON Public, Other
+Industry / Sector
+Customer industry
+Account Owner / CSM Owner
+Responsible sales/account owner and assigned CSM
+CSM Coverage Status
+Assigned, Unassigned, Planned, Not Applicable
+Customer Status
+Active, Prospect, Inactive
+Country / Region
+Geographic classification
+Created Date / Last Updated
+Record creation and update dates
+Enables customer counts, portfolio segmentation, CSM coverage, customer ownership and customer-level reporting.
+Entity 2 – Commercial / Contract
+Purpose: Maintain the financial and contractual relationship with each customer. A customer may have multiple contracts, services or commercial commitments.
+Field
+Description
+Contract ID (PK)
+Unique contract identifier
+Customer ID (FK)
+Reference to Customer Master
+Product / Service
+Service or solution covered
+Contract Value
+Total contract value
+Annual / Monthly Recurring Revenue
+Recurring revenue, where applicable
+CSM Commitment / Value
+Whether a commitment exists and its financial value
+CSM Commitment Start / End
+Commitment period
+Contract Start / End
+Contract dates
+Renewal Date / Status
+Next renewal date and contract state
+Currency / Source System
+Contract currency and source
+Measures revenue, CSM commitment value, contract duration, renewal exposure and potential commercial opportunities. Contract value, recurring revenue and CSM commitment value are distinct measures and must be stored separately.
+Entity 3 – Platform Deployment
+Field
+Description
+Deployment ID (PK)
+Unique deployment identifier
+Customer ID (FK)
+Related customer
+Platform
+NICE, Amazon Connect, Genesys, Other
+Instance ID
+Native platform instance identifier
+Deployment Name
+Business or technical deployment name
+Environment / Region
+Production, Test, Development and platform region
+Go-Live Date / Status
+Go-live date and Active, Inactive or In Progress status
+Platform Owner
+Responsible technical owner
+Enables platform footprint, platform-level performance, multi-platform customer reporting and deployment-level analysis.
+5.2 Operational Data
+Operational information should be stored at a defined reporting grain, ideally retaining daily and interval-level data where available. Avoid placing every KPI in a single wide customer table. Use structured fact tables with metric definitions and dimensions.
+Entity 4 – Metric Catalogue
+Field
+Description
+Metric ID (PK)
+Unique metric identifier
+Standard Metric Name
+Agreed enterprise metric name
+Metric Category
+Contact Centre, WFM, QM, Reliability, Adoption
+Metric Description
+Business definition
+Measurement Unit
+Count, seconds, percentage, currency
+Calculation Logic
+Formula or calculation method
+Aggregation Method
+Sum, weighted average, ratio, latest value, etc.
+Native Metric Name / Platform
+Source platform field name and platform
+Comparability Status
+Comparable, Comparable with Caveats, Platform Specific
+Applicability / Effective Date
+Relevant platforms, feature requirements and effective date
+Enables consistent KPI definitions, metric mapping, platform comparison and data governance.
+Entity 5 – Operational KPI Fact
+Field
+Description
+Operational Record ID (PK)
+Unique record identifier
+Customer ID / Deployment ID
+Related customer and platform deployment
+Metric ID (FK)
+Reference to Metric Catalogue
+Reporting Date / Interval
+Date and grain: 15-minute, 30-minute, hourly, daily, etc.
+Queue ID / Agent ID
+Queue and agent, where applicable
+Channel
+Voice, Chat, Email, Digital, etc.
+Metric Value
+Measured value
+Numerator / Denominator
+Underlying values for ratios, where relevant
+Total Duration
+Underlying duration, where relevant
+Native Metric Name / Source System
+Original source metric and platform
+Extract Date
+Date data was extracted
+Measures operational performance and trends across customers, platforms, queues, agents, channels and time periods.
+Metric
+Description
+Unit
+Contacts Offered
+Total contacts presented to the contact centre
+Count
+Contacts Handled
+Contacts successfully handled
+Count
+Abandoned Contacts / Rate
+Contacts abandoned; abandoned divided by eligible offered contacts
+Count / %
+Average Speed of Answer
+Average time before answer
+Seconds
+Service Level
+Percentage meeting the agreed service threshold
+%
+Average Handle Time
+Average handling time based on platform definition
+Seconds
+Transfer Rate
+Transfers as a proportion of eligible handled contacts
+%
+Repeat Contact Rate
+Contacts meeting agreed repeat-contact definition
+%
+Agent Occupancy
+Handling time relative to defined available time
+%
+Schedule Adherence
+Time following planned schedule, per source definition
+%
+Forecast Accuracy
+Forecast demand compared with actual demand
+%
+Platform Availability
+Availability over agreed measurement period
+%
+Incident Volume / MTTR
+Recorded incidents and average resolution time
+Count / Hours
+Important: similarly named metrics may use different calculations across platforms. Retain native values and definitions alongside any standardized enterprise calculation.
+Entity 6 – Operational Dimensions
+Dimension
+Purpose
+Example Attributes
+Queue
+Identify operational queues
+Queue ID, Queue Name, Deployment ID
+Agent
+Identify agents without unnecessary personal information
+Agent ID, Team, Role, Status
+Channel
+Classify interaction channels
+Voice, Chat, Email, Digital
+Reporting Period
+Standardize dates and intervals
+Date, Week, Month, Quarter
+Metric Source
+Track source and extraction details
+Platform, Report, API, Extract Date
+5.3 Platform Adoption and Utilization
+Entity 7 – Capability Catalogue
+Field
+Description
+Capability ID (PK)
+Unique capability identifier
+Capability Name
+Standardized capability name
+Category
+WFM, QM, AI, Digital, Automation, Analytics
+Description
+What the capability does
+Supported Platform
+NICE, Amazon Connect, Genesys
+Measurement Method
+How adoption or usage is measured
+Examples include Workforce Management, Quality Management, Speech Analytics, Digital Channels, Virtual Agents, AI Agent Assist, Interaction Analytics, Automated Quality Management and Self-Service / IVR.
+Entity 8 – Customer Capability
+Field
+Description
+Customer Capability ID (PK)
+Unique record
+Customer ID / Deployment ID
+Related customer and deployment
+Capability ID (FK)
+Related capability
+Entitled
+Whether capability is purchased or authorized
+Activated
+Whether capability is enabled
+Adoption Status
+Not Started, Emerging, Established, Optimized
+Usage Level
+Measured usage, where available
+Assessment Date / Evidence Source
+Last assessment and source of evidence
+Measures entitlement, activation, adoption breadth and depth. Distinguish Licensed / Entitled, Activated / Enabled, Actively Used, Effectively Used and Delivering Measurable Value. An unpurchased or inapplicable capability is not an adoption failure.
+5.4 CSM Context and Customer Conversations
+Operational and commercial data alone cannot explain whether a customer is successful. CSMs need to capture business priorities, operational challenges, expectations and agreed outcomes. This should be entered through a structured input mechanism, such as Power Apps or an approved business application, and linked to Customer ID.
+Entity 9 – Customer Engagement / Conversation
+Field
+Description
+Engagement ID (PK)
+Unique engagement identifier
+Customer ID (FK)
+Related customer
+Engagement Date / Type
+Date and type: QBR, Monthly Review, Workshop, Operational Review, Executive Meeting
+Participants
+Customer and Bell participants
+Discussion Summary
+Summary of the conversation
+Customer Priorities
+Business priorities discussed
+Key Observations / Risks
+Important findings and risks raised
+Decisions / Next Steps
+Agreed decisions and follow-up requirements
+CSM Owner / Next Review Date
+Responsible CSM and planned follow-up
+Entity 10 – Customer Business Objectives
+Field
+Description
+Objective ID (PK) / Customer ID (FK)
+Unique objective and related customer
+Objective Name / Description
+Business objective and detail
+Strategic Priority
+High, Medium, Low
+Business Owner / CSM Owner
+Customer stakeholder and responsible CSM
+Related KPI
+KPI associated with objective
+Target Date
+Expected achievement date
+Status / Last Reviewed
+Not Started, In Progress, Achieved, At Risk; review date
+Examples: reduce contact centre operating costs, improve customer experience, reduce AHT, improve FCR, increase digital adoption, improve workforce productivity, and increase automation and self-service.
+Entity 11 – Customer Assessment / Context
+Field
+Description
+Assessment ID (PK) / Customer ID (FK)
+Unique assessment and related customer
+Assessment Date / Area
+Date and area: Operational, Technical, Adoption, Relationship, Business
+Current State / Business Context
+Current situation and factors influencing performance
+Observations
+CSM findings
+Risk Level
+High, Medium, Low, Unknown
+Opportunity Area
+Potential improvement area
+Evidence / Source
+Supporting data or customer feedback
+CSM Owner / Review Date
+Responsible CSM and next review
+Context matters: an increase in AHT may indicate inefficiency, but it may also result from a new product launch or more complex customer interactions. The CSM assessment provides context for interpreting the data.
+5.5 Advisory Actions and Value Realization
+Entity 12 – Advisory Recommendations
+Field
+Description
+Recommendation ID (PK)
+Unique identifier
+Customer ID / Objective ID
+Related customer and business objective, where applicable
+Recommendation Date
+Date recommendation was raised
+Recommendation
+Proposed action or intervention
+Business Rationale / Expected Benefit
+Why it is recommended and expected impact
+Priority
+High, Medium, Low
+Customer Agreement
+Proposed, Accepted, Rejected, Deferred
+Status / CSM Owner
+Open, In Progress, Completed, Closed; responsible CSM
+Entity 13 – Advisory Actions
+Field
+Description
+Action ID (PK)
+Unique action identifier
+Customer ID / Recommendation ID
+Related customer and recommendation
+Action Description
+Specific activity
+Action Owner
+Responsible individual or team
+Due Date / Completion Date
+Target and actual completion dates
+Status / Priority
+Not Started, In Progress, Blocked, Completed; High, Medium, Low
+Outcome Evidence
+Evidence of completion or impact
+A recommendation may have multiple actions. The database should support that relationship.
+Entity 14 – Business Outcomes / Value Realization
+Field
+Description
+Outcome ID (PK) / Customer ID (FK)
+Unique outcome and related customer
+Objective ID (FK)
+Related business objective
+Outcome Name
+Intended measurable outcome
+KPI / Metric ID
+Related measure
+Baseline / Target / Current Value
+Starting measurement, agreed target and latest measurement
+Measurement Unit
+Seconds, %, Currency, Count, etc.
+Baseline Date / Target Date
+Baseline and expected achievement dates
+Current Assessment Date
+Latest measurement date
+Financial Value
+Estimated or validated financial benefit
+Value Status
+Estimated, In Progress, Achieved, Validated
+Customer Validation / Evidence
+Whether customer validated outcome and supporting evidence
+CSM Owner
+Responsible CSM
+Measures progress against customer objectives, operational improvements, financial benefits and validated value realization.
+Entity 15 – Outcome / Action Relationship
+Field
+Description
+Outcome ID (FK)
+Related outcome
+Action ID (FK)
+Related action
+Contribution Description
+How the action supports the outcome
+This bridge entity supports many-to-many mapping: one action may contribute to multiple outcomes, and one outcome may require several actions.
+6. Summary of Proposed Database Entities
+Data Domain
+Entity
+Primary Purpose
+Customer
+Customer Master
+Central customer identity
+Commercial
+Commercial / Contract
+Revenue, contracts and CSM commitments
+Platform
+Platform Deployment
+Platforms and instances per customer
+Operational
+Metric Catalogue
+Common metric definitions and source mapping
+Operational
+Operational KPI Fact
+Actual operational measurements
+Operational
+Queue / Agent / Channel / Date Dimensions
+Operational reporting classifications
+Adoption
+Capability Catalogue
+Standardized platform capabilities
+Adoption
+Customer Capability
+Entitlement, activation and usage
+CSM Context
+Customer Engagement
+Meetings and customer conversations
+CSM Context
+Customer Business Objectives
+Customer strategic priorities
+CSM Context
+Customer Assessment
+Business and operational context
+Advisory
+Advisory Recommendations
+CSM recommendations
+Advisory
+Advisory Actions
+Action plan and execution tracking
+Value
+Business Outcomes
+Baseline, target, current performance and value
+Value
+Outcome / Action Relationship
+Links actions to measurable outcomes
+7. Proposed Data Relationships
+Customer ID is the central relationship. A customer can have multiple contracts, platform deployments, operational records, capabilities, engagements, assessments, objectives, recommendations, actions and outcomes.
+CUSTOMER  ├── COMMERCIAL / CONTRACT  ├── PLATFORM DEPLOYMENT  │     ├── OPERATIONAL KPI FACT ── METRIC CATALOGUE  │     └── CUSTOMER CAPABILITY ── CAPABILITY CATALOGUE  ├── CUSTOMER ENGAGEMENT  ├── CUSTOMER ASSESSMENT  └── BUSINESS OBJECTIVES        ├── ADVISORY RECOMMENDATIONS ── ADVISORY ACTIONS        └── BUSINESS OUTCOMES ── OUTCOME / ACTION BRIDGE
+This is a logical model. The BI/data resource should translate it into the physical database schema and Power BI semantic model, including primary keys, foreign keys, bridge tables and appropriate fact/dimension relationships.
+8. Data Cleansing and Normalization Requirements
+Activity
+Description
+Example
+Customer Mapping
+Match source customer names to the master customer record
+Customer Ltd. vs Customer Limited
+Data Standardization
+Standardize formats and naming conventions
+Dates, currencies, platform names
+Metric Mapping
+Map native platform metrics to enterprise definitions
+Contacts Handled vs Interactions Answered
+Duplicate Removal
+Identify duplicate records
+Repeated CRM or extract records
+Missing Data Handling
+Identify missing or incomplete values
+Missing customer ID or reporting date
+Data Validation
+Check values against expected rules
+Percentages between 0 and 100
+Data Reconciliation
+Compare transformed values to source totals
+Handled contacts before and after transformation
+Historical Handling
+Retain history and support changes over time
+Contract changes, revised customer ownership
+Data Lineage
+Track where each value originated
+Platform, report, extraction date
+Key design principles:
+Retain raw source data separately from cleansed data.
+Do not overwrite source values with normalized values.
+Maintain mapping between source customer identifiers and the enterprise Customer ID.
+Preserve native platform metric definitions.
+Define reporting grain for every operational metric.
+Avoid averaging averages; use underlying counts and durations to calculate weighted metrics where appropriate.
+Distinguish zero, unavailable, not applicable and unknown.
+Record data freshness and quality so users understand measure reliability.
+Maintain historical records where commercial or customer information changes.
+Attribute customer-entered information to an owner and timestamp.
+9. Data Dictionary and Mapping Specification
+A formal data dictionary should be maintained as part of the solution. It acts as the contract between source-system owners, ETL developer, database designer and Power BI resource.
+Attribute
+Description
+Source System
+NICE, Amazon Connect, Genesys, CRM, CSM Input
+Source Dataset
+Original report, file, API or table
+Source Field
+Original field name
+Standardized Entity / Field
+Destination database entity and field
+Business Definition
+Meaning of the field
+Data Type
+Text, Integer, Decimal, Date, Timestamp, Boolean
+Transformation Rule
+Required cleansing or mapping
+Calculation
+Formula, if applicable
+Reporting Grain
+Customer, deployment, queue, agent, interval, day
+Mandatory
+Whether field is required
+Data Owner
+Responsible source or business owner
+Refresh Frequency
+Daily, weekly, monthly, etc.
+Validation Rule
+Expected values or quality checks
+Comparability
+Comparable, caveated or platform-specific
+10. Dashboard Design – How the Database Will Be Used
+Dashboard Page
+Main Information
+Supporting Database Entities
+Executive Portfolio Pulse
+Customer count, revenue, CSM coverage, portfolio health, risks and opportunities
+Customer Master, Commercial / Contract, Customer Assessment, Business Outcomes
+Customer 360
+Customer profile, account information, platform footprint, CSM engagement and business priorities
+Customer Master, Commercial / Contract, Platform Deployment, Engagement, Objectives
+Commercial & CSM Coverage
+Revenue, contract value, CSM commitments, duration, renewals and coverage gaps
+Customer Master, Commercial / Contract
+Operational Performance
+Call volumes, transfers, service levels, AHT, abandonment, adherence, incidents and quality
+Operational KPI Fact, Metric Catalogue, Platform Deployment
+Platform Adoption & Utilization
+Entitlements, activated features, usage and adoption maturity
+Capability Catalogue, Customer Capability, Platform Deployment
+Customer Health & Risk
+Operational trends, adoption gaps, customer risks and assessment results
+Operational KPI Fact, Customer Capability, Customer Assessment
+Advisory & Action Management
+Recommendations, action owners, priorities, due dates and status
+Advisory Recommendations, Advisory Actions
+Business Outcomes & Value
+Baseline vs target vs current performance, outcomes and financial value
+Business Objectives, Business Outcomes, Outcome / Action Relationship
+The dashboard should support drill-down from enterprise portfolio to customer, platform deployment and operational measures where source data allows.
+11. Key Measures and Calculations
+Measure
+Calculation / Definition
+Business Value
+Total Customers
+Distinct active customer count
+Portfolio size
+Customers with CSM
+Distinct customers with active CSM coverage
+CSM coverage
+CSM Coverage Rate
+Customers with CSM / eligible active customers
+Coverage visibility
+Total Revenue
+Sum of agreed revenue measure for selected period
+Commercial portfolio
+CSM Commitment Value
+Sum of active CSM commitment values
+CSM commercial footprint
+Customers without CSM
+Eligible active customers without assigned CSM
+Coverage opportunity
+Total Contacts
+Sum of eligible contacts handled or offered, clearly labelled
+Operational demand
+Average Handle Time
+Total eligible handle duration / eligible handled contacts
+Efficiency
+Abandonment Rate
+Eligible abandoned contacts / eligible offered contacts
+Accessibility
+Service Level
+Eligible contacts meeting threshold / eligible contacts
+Service performance
+Transfer Rate
+Eligible transferred contacts / eligible handled contacts
+Routing and resolution insight
+Schedule Adherence
+Source-defined adherent time / applicable scheduled time
+Workforce effectiveness
+Platform Availability
+Available time / agreed measurement period
+Reliability
+License Utilization
+Active licenses / purchased licenses
+Capacity utilization
+Capability Adoption
+Adopted eligible capabilities / total eligible capabilities
+Adoption maturity
+Open / Overdue Actions
+Count of actions not completed; overdue if past due date
+Execution visibility
+Outcome Attainment
+Progress against agreed baseline and target
+Business value progress
+Validated Financial Benefit
+Sum of benefits confirmed under agreed validation rules
+Demonstrated value
+Calculations require agreed definitions, denominators, applicability rules and aggregation methods before executive reporting. Outcome progress must account for directionality: reducing AHT may be positive, while increasing service level may be positive.
+12. Data Refresh and Operational Governance
+Data Domain
+Proposed Refresh
+Notes
+Customer Master
+Monthly or upon CRM change
+Maintain a current customer reference
+Commercial / Contract
+Monthly
+Align to CRM reporting
+Operational KPI Data
+Daily or monthly extracts initially
+Retain daily/interval grain where available
+Platform Adoption
+Monthly
+Depends on platform analytics availability
+Customer Engagement
+Following each CSM interaction
+CSM-managed input
+Customer Assessment
+Monthly or quarterly
+Based on review cadence
+Advisory Actions
+As actions are updated
+Track progress and overdue items
+Business Outcomes
+Monthly or quarterly
+Based on agreed customer KPI cadence
+Each refresh should include ingestion success/failure, records received and loaded, rejected records and reasons, unmatched customers, data-quality exceptions, last successful refresh timestamp and reconciliation results.
+Access should be role-based. Commercial information, customer information and sensitive operational data should only be available to authorized users.
+13. Proposed Implementation Approach
+Phase 1 – Discovery and Data Assessment
+Collect NICE, Amazon Connect and Genesys extracts.
+Review Sales / CRM customer and commercial data.
+Identify CSM information and required manual inputs.
+Profile data quality, completeness and reporting grain.
+Develop source-to-target data dictionary.
+Identify missing fields, data owners and dependencies.
+Deliverable: Source inventory, data quality assessment and initial data dictionary.
+Phase 2 – Data Model and ETL Design
+Agree customer master and unique identifiers.
+Define logical and physical database structure.
+Confirm source-to-target mappings.
+Define standard KPI calculations and platform caveats.
+Design raw, staging and curated data layers.
+Define validation, reconciliation and refresh processes.
+Deliverable: Approved data model, ETL specification and data mapping.
+Phase 3 – Database and Data Pipeline Development
+Build landing and staging areas.
+Implement cleansing and transformation rules.
+Load initial platform datasets.
+Integrate customer and commercial information.
+Establish curated database entities.
+Validate data against original extracts.
+Deliverable: Initial populated database and repeatable data pipeline.
+Phase 4 – Power BI Dashboard Development
+Build Power BI semantic model.
+Develop executive portfolio view.
+Develop Customer 360 and operational performance views.
+Integrate platform adoption and commercial reporting.
+Introduce CSM context and advisory information.
+Deliverable: Initial Enterprise CSM Intelligence Dashboard.
+Phase 5 – Validation and Enhancement
+Validate data with platform owners.
+Validate commercial information with Sales / CRM.
+Validate CSM inputs and outcome definitions.
+Refine measures and dashboard views.
+Introduce automation and value realization reporting.
+Deliverable: Validated dashboard and ongoing operating model.
+14. Key Design Decisions and Questions for Jude
+Area
+Design Question
+Database Technology
+What database or analytical data platform should host the curated data?
+Landing Zone
+Where will raw extracts be stored, and how will they be retained?
+Data Ingestion
+Will source data be collected through APIs, scheduled exports, or both?
+Platform Integration
+What is the practical extraction method for NICE, Amazon Connect and Genesys?
+Customer Identity
+What is the authoritative Customer ID, and how will source IDs be mapped?
+Data Model
+Should the database use a relational model, dimensional model, or a combination?
+ETL
+Which technology will handle cleansing, transformation and scheduled loading?
+CSM Input
+What application or structured form will capture customer context and outcomes?
+Power BI
+Will Power BI connect directly to the curated database or use a dedicated semantic layer?
+Refresh
+What refresh frequency is practical for each source?
+Governance
+Who owns each data domain and approves metric definitions?
+Security
+How will access to customer, commercial and operational information be controlled?
+Historical Data
+How much historical data can be extracted and retained?
+Data Quality
+How will missing, unmatched or inconsistent records be flagged and resolved?
+15. Initial Scope and Recommended MVP
+To keep the first implementation achievable, the initial release should establish the data foundation and deliver meaningful enterprise visibility.
+Customer Master and customer identity mapping.
+Commercial / Contract information, including revenue and CSM commitments.
+Platform Deployment records for NICE, Amazon Connect and Genesys.
+A core set of standardized operational KPIs.
+Initial platform adoption and utilization indicators where data is available.
+Structured CSM engagement, customer context and business objectives.
+Basic advisory actions and outcome tracking.
+Executive portfolio and Customer 360 Power BI views.
+Advanced predictive analytics, automated health scoring and sophisticated financial attribution can be introduced once the underlying data is reliable and business definitions have been validated.
+16. Expected End State
+Perspective
+Key Question
+Information
+Commercial
+What is the customer relationship worth?
+Customer profile, revenue, contracts, CSM commitments, renewals and commercial opportunities.
+Operational
+How is the customer's environment performing?
+Contact volumes, service levels, efficiency, workforce performance, quality, reliability and platform adoption.
+Customer Success
+What is the customer trying to achieve, what are we doing, and what value is being realized?
+Business priorities, customer conversations, CSM assessments, advisory recommendations, action plans and measurable outcomes.
+IDENTIFY THE SIGNAL  →  UNDERSTAND THE CONTEXT  →  PRIORITIZE THE OPPORTUNITYEXECUTE THE INTERVENTION  →  MEASURE THE OUTCOME
+The dashboard is the reporting and intelligence layer. The centralized database, supported by a governed ETL process and structured CSM input, is the foundation that makes it possible.
+Proposed Next Step
+Use this document as the basis for a design workshop with Jude and the Power BI resource. The immediate objective should be to validate the source systems, agree on the customer master and database entities, and define the first source-to-target mappings before development begins.
