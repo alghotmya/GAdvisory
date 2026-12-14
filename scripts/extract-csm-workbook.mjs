@@ -31,6 +31,7 @@ const TABLE_SHEETS = [
   "T18_Business_Outcome",
   "T19_Outcome_KPI",
   "T20_Action",
+  "Outcome_Action_Link",
   "T21_Insight_Context",
   "T22_ETL_Load_Log",
   "T23_Client_Source_Map",
@@ -122,7 +123,7 @@ const bundle = {
   meta: {
     sourceFile: path.basename(src),
     extractedAt: new Date().toISOString(),
-    asOfDate: "2026-12-13",
+    asOfDate: "2026-12-01",
     latestMonth: "2026-11-01",
     windowStart: "2025-12-01",
     renewalWindowDays: 180,

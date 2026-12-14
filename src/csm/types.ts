@@ -359,6 +359,7 @@ export type CsmSeed = {
     T18_Business_Outcome: Outcome[];
     T19_Outcome_KPI: OutcomeKpi[];
     T20_Action: ActionRow[];
+    Outcome_Action_Link?: OutcomeActionLink[];
     T21_Insight_Context: Insight[];
     T22_ETL_Load_Log: Record<string, unknown>[];
     T23_Client_Source_Map: Record<string, unknown>[];

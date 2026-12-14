@@ -24,7 +24,8 @@ import type {
   RevenueRow,
 } from "./types";
 
-const STORAGE_KEY = "csm-intelligence-sor-v2";
+/** Bump when seed data is replaced so local edits from prior seeds are discarded. */
+const STORAGE_KEY = "csm-intelligence-sor-v3-dummy";
 
 type Workspace = {
   clients: Client[];
@@ -119,15 +120,19 @@ function seedWorkspace(): Workspace {
   const data = seed as CsmSeed;
   const outcomes = structuredClone(data.tables.T18_Business_Outcome).map(enrichOutcome);
   const actions = structuredClone(data.tables.T20_Action).map(enrichAction);
-  const links: OutcomeActionLink[] = actions
-    .filter((a) => a.Outcome_ID)
-    .map((a) => ({
-      Link_ID: `L-${a.Action_ID}-${a.Outcome_ID}`,
-      Client_ID: a.Client_ID,
-      Outcome_ID: a.Outcome_ID,
-      Action_ID: a.Action_ID,
-      Contribution: "Primary",
-    }));
+  const fromSheet = structuredClone(data.tables.Outcome_Action_Link ?? []);
+  const links: OutcomeActionLink[] =
+    fromSheet.length > 0
+      ? fromSheet
+      : actions
+          .filter((a) => a.Outcome_ID)
+          .map((a) => ({
+            Link_ID: `L-${a.Action_ID}-${a.Outcome_ID}`,
+            Client_ID: a.Client_ID,
+            Outcome_ID: a.Outcome_ID,
+            Action_ID: a.Action_ID,
+            Contribution: "Primary",
+          }));
 
   return {
     clients: structuredClone(data.tables.T01_Client).map((c) => ({
